@@ -2,5 +2,9 @@
 *.log
 config/settings.json
 coverage/
-dockerfile
 node_modules/
+dist
+config/settings.json
+data/
+api.log.*
+api.log.*

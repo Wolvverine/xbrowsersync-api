@@ -10,7 +10,7 @@ import mkdirp from 'mkdirp';
 import noCache from 'nocache';
 import { LogLevel } from './common/enums';
 import * as Config from './config';
-import * as DB from './db';
+import { AppDataSource } from './db';
 import {
   ApiException,
   NotImplementedException,
@@ -32,7 +32,7 @@ let logger: bunyan;
 // Cleans up server connections when stopping the service
 export const cleanupServer = async (server: http.Server | https.Server): Promise<void> => {
   logMessage(LogLevel.Info, `Service shutting down`);
-  await DB.disconnect();
+  await AppDataSource.destroy();
   server.removeAllListeners();
   process.removeAllListeners();
 };
@@ -45,13 +45,14 @@ export const createApplication = async (): Promise<express.Express> => {
     initApplication(app);
     initRoutes(app);
     app.use(handleError);
-
-    // Establish database connection
-    await DB.connect(logMessage);
   } catch (err) {
     logMessage(LogLevel.Error, `Couldn't create application`, null, err);
     return process.exit(1);
   }
+
+  logMessage(LogLevel.Info, 'Connect to Database by using ' + Config.get().db.type);
+
+  AppDataSource.initialize();
 
   return app;
 };
@@ -60,6 +61,7 @@ export const createApplication = async (): Promise<express.Express> => {
 export const createLogger = (logStreams: bunyan.Stream[]): void => {
   try {
     logger = bunyan.createLogger({
+      level: 'debug',
       name: 'xBrowserSync_api',
       serializers: bunyan.stdSerializers,
       streams: logStreams,
@@ -114,6 +116,8 @@ export const initApplication = (app: express.Express): void => {
 
   // Enabled logging to stdout if required
   if (Config.get().log.stdout.enabled) {
+    console.log('Enable stdout log');
+
     // Add file log stream
     logStreams.push({
       level: Config.get().log.stdout.level,
@@ -124,6 +128,8 @@ export const initApplication = (app: express.Express): void => {
   // Enable logging to file if required
   if (Config.get().log.file.enabled) {
     try {
+      console.log('Enable File log to ' + Config.get().log.file.path);
+
       // Ensure log directory exists
       const logDirectory = Config.get().log.file.path.substring(0, Config.get().log.file.path.lastIndexOf('/'));
       if (!fs.existsSync(logDirectory)) {
@@ -162,7 +168,7 @@ export const initApplication = (app: express.Express): void => {
 
   // If behind proxy use 'X-Forwarded-For' header for client ip address
   if (Config.get().server.behindProxy) {
-    app.enable('trust proxy');
+    app.set('trust proxy', Config.get().server.trustedProxies);
   }
 
   // Process JSON-encoded bodies, set body size limit to config value or default to 500kb
@@ -213,9 +219,9 @@ export const initRoutes = (app: express.Express): void => {
   const infoService = new InfoService(bookmarksService, logMessage);
 
   // Initialise routes
-  const docsRouter = new DocsRouter(app);
-  const bookmarkRouter = new BookmarksRouter(app, bookmarksService);
-  const infoRouter = new InfoRouter(app, infoService);
+  new DocsRouter(app);
+  new BookmarksRouter(app, bookmarksService);
+  new InfoRouter(app, infoService);
 
   // Handle all other routes with 404 error
   app.use((req, res, next) => {

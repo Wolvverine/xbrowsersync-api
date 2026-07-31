@@ -1,54 +1,50 @@
-import { Binary } from 'mongodb';
-import mongoose from 'mongoose';
-import { convertBytesToUuidString, convertUuidStringToBinary, generateRandomUuid } from '../uuid';
+import moment from 'moment';
+import { BaseEntity, BeforeInsert, Column, Entity, PrimaryColumn } from 'typeorm';
+import { v4 as uuidv4 } from 'uuid';
 
-// Interface for bookmarks model
 export interface IBookmarks {
-  _id?: any;
+  id?: string;
   bookmarks?: string;
   lastAccessed?: Date;
   lastUpdated?: Date;
   version?: string;
 }
 
-// Interface for bookmarks mongoose model
-export interface IBookmarksModel extends IBookmarks, mongoose.Document {
-  _id: any;
-}
+@Entity()
+export class Bookmarks extends BaseEntity implements IBookmarks {
+  @PrimaryColumn('uuid')
+  id: string;
 
-// Create bookmarks schema to store bookmarks sync data
-// Store IDs as binary uuid v4 and disable default id properties
-// No concurrent updates so disable version keys
-const bookmarksSchema = new mongoose.Schema(
-  {
-    _id: {
-      type: mongoose.Schema.Types.Buffer,
-      get: convertBytesToUuidString,
-      set: (idValue: string | Binary) => {
-        if (idValue instanceof Binary) {
-          return idValue;
-        }
+  @Column({
+    type: 'text',
+    default: null,
+  })
+  bookmarks: string;
 
-        return convertUuidStringToBinary(idValue as string);
-      },
-      default: () => generateRandomUuid(),
-    },
-    bookmarks: String,
-    lastAccessed: {
-      default: Date,
-      type: Date,
-    },
-    lastUpdated: {
-      default: Date,
-      type: Date,
-    },
-    version: String,
-  },
-  {
-    _id: false,
-    id: false,
-    versionKey: false,
+  @Column({
+    type: Date,
+    default: moment().format('YYYY-MM-DD hh:mm:ss'),
+  })
+  lastAccessed: Date;
+
+  @Column({
+    type: Date,
+    default: moment().format('YYYY-MM-DD hh:mm:ss'),
+  })
+  lastUpdated: Date;
+
+  @Column({
+    type: String,
+    length: 6,
+  })
+  version: string;
+
+  @BeforeInsert()
+  generateUuid() {
+    this.id = uuidv4().replace(/-/g, '');
   }
-);
 
-export const BookmarksModel = mongoose.model<IBookmarksModel>('Bookmark', bookmarksSchema, 'bookmarks');
+  static construct<T>(this: new () => T, params: Partial<T>): T {
+    return Object.assign(new this(), params);
+  }
+}
