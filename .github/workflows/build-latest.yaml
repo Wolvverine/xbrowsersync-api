@@ -1,0 +1,68 @@
+# Scheduled OS/Node package rebuilds for the current API version.
+# Version releases are handled by build-release.yaml only.
+name: Rebuild images
+
+on:
+  # Rebuild on the 1st and 15th of each month at 08:20 UTC
+  schedule:
+    - cron: "20 8 1,15 * *"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  attestations: write
+  id-token: write
+
+jobs:
+  parse_version:
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.parse.outputs.REF_NAME }}
+      api-version: ${{ steps.parse.outputs.API_VERSION }}
+      rebuild-date: ${{ steps.parse.outputs.REBUILD_DATE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          show-progress: false
+
+      - name: Parse image version
+        id: parse
+        run: |
+          API_VERSION=$(grep -E '^ENV VERSION=' Dockerfile | head -n1 | cut -d= -f2 | tr -d '[:space:]\\')
+          if [ -z "$API_VERSION" ]; then
+            echo "::error::Could not determine API version from Dockerfile"
+            exit 1
+          fi
+          # e.g. 2026.8.1 or 2026.8.15 (UTC, unpadded month/day)
+          REBUILD_DATE=$(date -u +%Y.%-m.%-d)
+          echo "Parsed API version $API_VERSION (rebuild $REBUILD_DATE)"
+          echo "REF_NAME=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          echo "API_VERSION=$API_VERSION" >> "$GITHUB_OUTPUT"
+          echo "REBUILD_DATE=$REBUILD_DATE" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Smoke test
+    needs: parse_version
+    uses: ./.github/workflows/test-job.yaml
+    with:
+      dockerfile: Dockerfile
+      ref: ${{ github.ref }}
+
+  image:
+    name: API
+    needs:
+      - parse_version
+      - test
+    uses: ./.github/workflows/build-job.yaml
+    with:
+      ref: ${{ github.ref }}
+      dockerfile: Dockerfile
+      image-version: ${{ needs.parse_version.outputs.api-version }}
+      image-revision: ${{ needs.parse_version.outputs.ref }}
+      tags: |
+        ghcr.io/${{ github.repository_owner }}/xbrowsersync-api:latest
+        ghcr.io/${{ github.repository_owner }}/xbrowsersync-api:${{ needs.parse_version.outputs.api-version }}
+        ghcr.io/${{ github.repository_owner }}/xbrowsersync-api:${{ needs.parse_version.outputs.api-version }}-${{ needs.parse_version.outputs.rebuild-date }}
+    secrets: inherit

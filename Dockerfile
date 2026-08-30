@@ -1,46 +1,58 @@
-# --------- Base Image for build ---------
-FROM node:22-slim AS base
+# --------- Builder ---------
+FROM node:24-trixie-slim AS builder
+
+# API version (must match package.json / config.default). Rebuilds keep this
+# pin and publish a dated tag so OS/Node patches land without a version bump.
+ENV VERSION=1.3.0
 
 WORKDIR /usr/src/app
 
-# Copy package.json first to leverage Docker cache
 COPY package*.json ./
 
-# Install build dependencies for node-gyp
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends python3 make g++ && \
-    npm install && \
-    apt-get remove -y python3 make g++ && \
-    apt-get autoremove -y && \
+    apt-get upgrade -y && \
+    apt-get install -y --no-install-recommends python3 python3-setuptools make g++ && \
+    npm ci && \
     rm -rf /var/lib/apt/lists/*
 
 COPY . .
-
-# --------- Builder Stage ---------
-FROM base AS builder
-WORKDIR /usr/src/app
-
-# Build the project
 RUN npm run build
 
-# --------- Production Stage ---------
-FROM node:22-slim AS production
+# Production node_modules only (native addons compiled on this image)
+RUN npm prune --omit=dev && \
+    npm cache clean --force
+
+# --------- Production ---------
+FROM node:24-trixie-slim AS production
+
+ENV VERSION=1.3.0 \
+    NODE_ENV=production
+
 WORKDIR /usr/src/app
 
-# Copy only package.json and package-lock.json
-COPY package*.json ./
-
-# Install only production dependencies
+# Refresh Debian security updates on every rebuild, then drop npm/corepack/yarn.
+# Their nested deps (tar, sigstore, glob, …) are unused at runtime and dominate
+# image-scan CRITICAL/HIGH findings.
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends python3 make g++ && \
-    npm install --omit=dev && \
-    apt-get remove -y python3 make g++ && \
+    apt-get upgrade -y && \
     apt-get autoremove -y && \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* \
+           /usr/local/lib/node_modules/npm \
+           /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm \
+           /usr/local/bin/npx \
+           /usr/local/bin/corepack \
+           /opt/yarn-* \
+           /usr/local/bin/yarn \
+           /usr/local/bin/yarnpkg && \
+    mkdir -p /usr/src/app/data
 
-# Copy built files from builder stage
+COPY --from=builder /usr/src/app/node_modules ./node_modules
 COPY --from=builder /usr/src/app/dist ./
 
 EXPOSE 8080
-ENTRYPOINT ["node", "./api.js"]
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:8080/info').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+ENTRYPOINT ["node", "./api.js"]

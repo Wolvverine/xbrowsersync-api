@@ -1,100 +1,131 @@
-# xBrowserSync
+# xBrowserSync API
 
-This is a fork of the original xBrowserSync, which support MySQL, PostgreSQL, SQLite3 and provide up to date dependencies, but keep the rest of application equal, so it is a full replacement of original version.  
-At the moment, there is no mass migration available. Every user must migrate own bookmarks himself.
+Fork of the [xBrowserSync](https://www.xbrowsersync.org/) REST API with MySQL, PostgreSQL, and SQLite3 support, current dependencies, and a hardened Docker image. Application behaviour stays a drop-in replacement of the original. There is no mass migration: each user must migrate their own bookmarks.
 
-## API service
+[![Rebuild images](https://github.com/rwjack/xbrowsersync-api/actions/workflows/build-latest.yaml/badge.svg)](https://github.com/rwjack/xbrowsersync-api/actions/workflows/build-latest.yaml)
+[![Build release images](https://github.com/rwjack/xbrowsersync-api/actions/workflows/build-release.yaml/badge.svg)](https://github.com/rwjack/xbrowsersync-api/actions/workflows/build-release.yaml)
+![Docker Architectures](https://img.shields.io/badge/arch-amd64%20%7C%20arm64-informational)
+[![GitHub license](https://img.shields.io/github/license/rwjack/xbrowsersync-api.svg)](https://github.com/rwjack/xbrowsersync-api/blob/master/LICENSE.md)
 
-[![Build Status](https://travis-ci.org/xbrowsersync/api.svg)](https://travis-ci.org/xbrowsersync/api) [![Coverage Status](https://coveralls.io/repos/github/xbrowsersync/api/badge.svg?branch=master)](https://coveralls.io/github/xbrowsersync/api?branch=master) ![Dependencies](https://img.shields.io/depfu/xbrowsersync/api) [![Known Vulnerabilities](https://snyk.io/test/github/xbrowsersync/api/badge.svg?targetFile=package.json)](https://snyk.io/test/github/xbrowsersync/api?targetFile=package.json) [![GitHub license](https://img.shields.io/github/license/xbrowsersync/api.svg)](https://github.com/xbrowsersync/api/blob/master/LICENSE.md) [![Liberapay patrons](http://img.shields.io/liberapay/patrons/xbrowsersync.svg?logo=liberapay)](https://liberapay.com/xbrowsersync/donate)
+## Credits
 
-[![GitHub stars](https://img.shields.io/github/stars/xbrowsersync/api.svg?style=social&label=Star)](https://github.com/xbrowsersync/api)
-[![GitHub forks](https://img.shields.io/github/forks/xbrowsersync/api.svg?style=social&label=Fork)](https://github.com/xbrowsersync/api/fork)
+Based on:
+
+- **[xbrowsersync/api](https://github.com/xbrowsersync/api)** — original API
+- **[swarnat/xbrowsersync-api](https://github.com/swarnat/xbrowsersync-api)** — TypeORM / SQL backends and Node 22 refresh
+
+This repository continues that lineage with Node 24 LTS, patched dependencies, and scheduled image rebuilds.
+
+## Supported tags
+
+Images are published to `ghcr.io/rwjack/xbrowsersync-api`.
+
+| Tag | Meaning |
+| --- | --- |
+| `1.3.0` | Current API version; rebuilt on the 1st and 15th with fresh OS/Node packages |
+| `1.3.0-2026.8.1` | Pin to a specific release or scheduled rebuild (`YYYY.M.D` UTC) |
+| `latest` | Alias of the current version tag after each release/rebuild |
+
+Version naming follows the API itself. Multi-arch: `amd64`, `arm64`.
+
+Dockerfile: [`Dockerfile`](Dockerfile) (currently API `1.3.0`, Node 24 LTS on Debian Trixie).
+
+## Quick reference
+
+- **Issues**: https://github.com/rwjack/xbrowsersync-api/issues
+- **PRs**: https://github.com/rwjack/xbrowsersync-api/pulls
+- **Source**: https://github.com/rwjack/xbrowsersync-api
+
+## What is xBrowserSync?
 
 xBrowserSync is a free tool for syncing browser data between different browsers and devices, built for privacy and anonymity. For full details, see [www.xbrowsersync.org](https://www.xbrowsersync.org/).
 
-This repository contains the source code for the REST service API that client applications communicate with. If you'd like to run your own xBrowserSync service on your [Node.js](https://nodejs.org/) web server, follow the installation steps below.
+This repository is the REST API that client applications talk to. API methods are documented on the home page of each running service (same as [api.xbrowsersync.org](https://api.xbrowsersync.org/) for the official instance).
 
-Once configured, you can begin syncing your browser data to your xBrowserSync service, and if you're feeling generous, [allow others to sync their data to your service](https://www.xbrowsersync.org/#getinvolved) also!
+## How to use this image
 
-## API documentation
+```bash
+docker run --rm -p 8080:8080 ghcr.io/rwjack/xbrowsersync-api:1.3.0
+```
 
-The available API methods are documented on the home page of each xBrowserSync service, respective of the version that service is running. For example, you can view the API documentation for the official xBrowserSync service at [api.xbrowsersync.org](https://api.xbrowsersync.org/).
+Or [examples/docker-compose.yaml](examples/docker-compose.yaml):
 
-## Running with Docker
+```bash
+docker compose -f examples/docker-compose.yaml up
+```
 
-The easiest way to get up and running is by using [Docker](https://www.docker.com/) to run the xBrowserSync API as a container. Docker is a popular container management and imaging platform that allows you to quickly work with containers on Linux and Windows.
+Open http://localhost:8080. Configure via [examples/xbrowsersync.env](examples/xbrowsersync.env) or a bind-mounted `settings.json`.
 
-Once you have installed Docker you can use the [xBrowserSync API Docker image](https://hub.docker.com/r/swarnat/xbrowsersync-api) to get a production-ready xBrowserSync service up and running with minimal effort (view the [README](https://github.com/xbrowsersync/api-docker/blob/master/README.md) for more information).
+### Persistent data
 
-All configurations can be done over [examples/xbrowsersync.env](environment variables) or as bind mount of settings.json.
-Also there is a [examples/docker-compose.yaml](docker-compose.yaml) file for you to quick start the service.
+SQLite (the default) writes `/usr/src/app/data/xbrowsersync.sqlite3`. Mount a volume there:
+
+```yaml
+volumes:
+  - data:/usr/src/app/data
+```
+
+### Image variants
+
+#### `ghcr.io/rwjack/xbrowsersync-api:1.3.0`
+
+Recommended pin. Same API version across rebuilds; OS and Node packages stay current via the bi-monthly rebuild workflow. Each release and scheduled rebuild also publishes a dated tag like `1.3.0-2026.8.1`.
+
+The runtime image is Node 24 LTS on Debian Trixie. npm/corepack/yarn are stripped after the build; they are not needed at runtime.
+
+#### `ghcr.io/rwjack/xbrowsersync-api:latest`
+
+Floating alias of the current release, updated on releases and scheduled rebuilds.
 
 ## Manual installation
 
-Whilst running in a Docker container is the recommended way to run your xBrowserSync service, you can self-host xBrowserSync instead by performing a manual installation on your own server by installing the two dependencies listed as prerequisites and following the six easy steps below:
+Docker is the recommended way to run the service. To run it on the host instead:
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/)
-- MySQL, PostgreSQL database server
+- [Node.js](https://nodejs.org/) 24 or newer
+- A database: SQLite (default, no extra server), or MySQL / PostgreSQL
 
-### 1. Clone the xBrowserSync API source repo
+### 1. Clone
 
-    $ git clone https://github.com/swarnat/xbrowsersync-api.git
+```bash
+git clone https://github.com/rwjack/xbrowsersync-api.git
+cd xbrowsersync-api
+```
 
-### 2. Install and build xBrowserSync API package
+### 2. Install and build
 
-  (Use the `unsafe-perm` flag if you get any permissions issues whilst trying to install):
+```bash
+npm install
+npm run build
+```
 
-    $ npm install --unsafe-perm
+Use `npm install --unsafe-perm` if you hit permissions errors while compiling `sqlite3`.
 
-### 3. Configure SQL databases
+### 3. Database
 
 #### SQLite
 
-The sqlite3 database is created within folder **/usr/src/app/data** and called **xbrowsersync.sqlite3**.  
-For persistence of bookmarks mount a volume into that path, like shown in [examples//docker-compose.yaml](examples//docker-compose.yaml)
+The database file is `data/xbrowsersync.sqlite3` relative to the compiled app (in Docker: `/usr/src/app/data/xbrowsersync.sqlite3`). Mount a volume on that path for persistence. Override the path with `XBSAPI_DB_FILEPATH`.
 
-#### MySQL, PostgreSQL
+#### MySQL or PostgreSQL
 
-  1. Create a database and User
-  
-  2. Add the following environment variables to hold xBrowserSync DB account username and password:
+Create a database and user, then set:
 
-      - `XBSAPI_DB_HOST`
-      - `XBSAPI_DB_NAME`
-      - `XBSAPI_DB_USERNAME`
-      - `XBSAPI_DB_PASSWORD`
+- `XBSAPI_DB_TYPE` — `mysql` or `postgres`
+- `XBSAPI_DB_HOST`
+- `XBSAPI_DB_NAME`
+- `XBSAPI_DB_USERNAME`
+- `XBSAPI_DB_PASSWORD`
+- `XBSAPI_DB_PORT` — default `3306` (use `5432` for PostgreSQL)
 
-      On Windows, open a Command Prompt and type (replacing `[password]` with the password entered in the mongo shell):
-  
-      ```
-      setx XBSAPI_DB_USERNAME "xbrowsersyncdb"
-      setx XBSAPI_DB_PASSWORD "[password]"
-      ```
-  
-      On Ubuntu/Debian Linux, open a terminal emulator and type:
-      
-      ```
-      $ pico ~/.profile
-      ```
-      
-      Add the lines (replacing `[password]` with the password entered in the mongo shell):
-      
-      ```
-      export XBSAPI_DB_USERNAME=xbrowsersyncdb
-      export XBSAPI_DB_PASSWORD=[password]
-      ```
-      
-      Save and exit, then log out and back in again.
+### 4. Configuration
 
-### 4. Modify configuration settings
+Defaults live in `src/config.default.ts` (compiled into the image). Override with environment variables from [examples/xbrowsersync.env](examples/xbrowsersync.env), or with `config/settings.json` for values that should persist outside env.
 
-The file `config/settings.default.json` contains all of the default configuration settings. User configuration values should be stored in `config/settings.json` and will override the defaults. Should you wish to change any of the configuration settings, copy `settings.default.json` and rename the copy to `settings.json` before changing any values as required. Be sure to remove any settings that have not been changed so that any amendments to the default values in future versions are picked up. For example, a basic user configuration to modify the service status message could look like:
+Copy only the keys you change into `settings.json` so later default updates still apply. Example:
 
-As alternative you can also set the corresponding environment variables, you found within [examples/xbrowsersync.env](examples/xbrowsersync.env)
-
-```
+```json
 {
   "status": {
     "message": "Welcome to my xBrowserSync service!"
@@ -102,107 +133,95 @@ As alternative you can also set the corresponding environment variables, you fou
 }
 ```
 
-Any changes to the user configuration will require the service to be restarted before being picked up. The available configuration settings are:
+Restart the service after changing config.
 
-Config Setting | Description | Default Value | Environment Variable
--------------- | ----------- | ------------- | --------------------
-`allowedOrigins` | Array of origins permitted to access the service. Each origin can be a `String` or a `RegExp`. For example `[ 'http://example1.com', /\.example2\.com$/ ]` will accept any request from `http://example1.com` or from a subdomain of `example2.com`. If the array is empty, all origins are permitted | `[]` (All origins permitted) | XBSAPI_ALLOWEDORIGINS<br/>*comma separated domainlist*
-`dailyNewSyncsLimit` | The maximum number of new syncs that a user can create per day - helps to prevent abuse of the service. If this setting is enabled, IP addresses are added to newsynclogs collection to track usage which is cleared down each day. Set as `0` to disable (allows users to create as many syncs as they want). | `3` | XBSAPI_DAILYNEWSYNCSLIMIT
-`db.type` | Define the database type you want to use. One of `mysql`, `postgres`, `sqlite` | `sqlite` (30 secs) | XBSAPI_DB_TYPE
-`db.connTimeout` | The connection timeout period to use for MongoDB. Using a high value helps prevent dropped connections in a hosted environment. | `30000` (30 secs)
-`db.host` | The MongoDB server address to connect to, either a hostname, IP address, or UNIX domain socket. | `127.0.0.1` | XBSAPI_DB_HOST
-`db.name` | Name of the MongoDB database to use. | `xbrowsersync` | XBSAPI_DB_NAME
-`db.username` | Username of the account used to access MongoDB. Set as empty string to use environment variable `XBROWSERSYNC_DB_USER`. | (Empty string, defers to environment variable) | XBSAPI_DB_USERNAME
-`db.password` | Password of the account used to access MongoDB. Set as empty string to use environment variable `XBROWSERSYNC_DB_PWD`. | (Empty string, defers to environment variable) | XBSAPI_DB_PASSWORD
-`db.port` | The port to use to connect to database server. | `3306` | XBSAPI_DB_PORT
-`db.filepath` | When SQLite is used, this define the path to database. | `data` | XBSAPI_DB_FILEPATH
-`location` | The geographic location of the service, determined by an ISO 3166-1-alpha-2 code. Helps users determine if the service is geographically suitable for them when exposing the service to the public. | `gb` | XBSAPI_LOCATION
-`log.file.enabled` | If set to true, [Bunyan](https://github.com/trentm/node-bunyan) will be used to capture minimal logging (service start/stop, new sync created, errors) to file. Logged messages are output to `log.file.path` and the log file is rotated automatically each period set by `log.file.rotationPeriod`, resulting in files "`log.file.path`.0", "`log.file.path`.1", etc. | `true`
-`log.file.level` | Bunyan log level to capture: `trace`, `debug`, `info`, `warn`, `error`, `fatal`. | `info` | XBSAPI_LOG_FILE_LEVEL
-`log.file.path` | File path to log messages to (ensure the account node is running as has permission to write to this location). | `/var/log/xBrowserSync/api.log` | XBSAPI_LOG_FILE_PATH
-`log.file.rotatedFilesToKeep` | Maximum number of rotated log files to retain. | `5` | XBSAPI_LOG_FILE_KEEPROTATION
-`log.file.rotationPeriod` | 	The period at which to rotate log files. This is a string of the format "$number$scope" where "$scope" is one of "ms" (milliseconds -- only useful for testing), "h" (hours), "d" (days), "w" (weeks), "m" (months), "y" (years). Or one of the following names can be used "hourly" (means 1h), "daily" (1d), "weekly" (1w), "monthly" (1m), "yearly" (1y). Rotation is done at the start of the scope: top of the hour (h), midnight (d), start of Sunday (w), start of the 1st of the month (m), start of Jan 1st (y). | `1d` | XBSAPI_LOG_FILE_ROTATIONPERIOD
-`log.stdout.enabled` | If set to true, [Bunyan](https://github.com/trentm/node-bunyan) will be used to capture minimal logging (service start/stop, new sync created, errors) to stdout. | `true`
-`log.stdout.level` | Bunyan log level to capture: `trace`, `debug`, `info`, `warn`, `error`, `fatal`. | `info`
-`maxSyncs` | The maximum number of unique syncs to be stored on the service, once this limit is reached no more new syncs are permitted. Users with an existing sync ID are able to get and update their sync data as normal. This value multiplied by the maxSyncSize will determine the maximum amount of disk space used by the xBrowserSync service. Set as `0` to disable. | `5242`
-`maxSyncSize` | The maximum sync size in bytes. Note this is not equivalent to the size/amount of bookmarks as data is compressed and encrypted client-side before being sent to the service. | `512000` (500kb)
-`server.behindProxy` | Set to `true` if service is behind a proxy, client IP address will be set from [X-Forwarded-For](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Forwarded-For) header. Important: Do not set to `true` unless a proxy is present otherwise client IP address can easily be spoofed by malicious users. | `false`
-`server.host` | Host name or IP address to use for Node.js server for accepting incoming connections. | `127.0.0.1`
-`server.https.certPath` | Path to a valid SSL certificate. Required when HTTPS is enabled. | (Empty string, no path set)
-`server.https.enabled` | If enabled, the service is started using HTTPS. | `false`
-`server.https.keyPath` | Path to the SSL certificate's private key. Required when HTTPS is enabled. | (Empty string, no path set)
-`server.port` | Port to use for Node.js server for accepting incoming connections. | `8080`
-`server.relativePath` | Relative path from the host where the service will be located. Should always begin (and end) with `/`. | `/`
-`status.allowNewSyncs` | Determines whether users will be allowed to create new syncs. Note: if this setting is set to false, users who have already synced to this service and have a sync ID will still able to get and update their syncs. | `true`
-`status.message` | This message will be displayed in the service status panel of the client app when using this xBrowserSync service. Ideally the message should be 130 characters or less. Supports [markdown](https://guides.github.com/features/mastering-markdown/) formatting. | (Empty string, no message set)
-`status.online` | If set to false no clients will be able to connect to this service. | `true`
-`tests.db` | Name of the MongoDB database to use for e2e tests. | `xbrowsersynctest`
-`tests.port` | Port to use for running tests. | `8081`
-`throttle.maxRequests` | Max number of connections during `throttle.timeWindow` milliseconds before sending a 429 response. Set as `0` to disable. | `1000`
-`throttle.timeWindow` | Amount of time (in milliseconds) before throttle counter is reset. | `300000` (5 mins)
+| Setting | Description | Default | Environment variable |
+| --- | --- | --- | --- |
+| `allowedOrigins` | Origins allowed to call the service (`String` or `RegExp`). Empty = all origins | `[]` | `XBSAPI_ALLOWEDORIGINS` (comma-separated) |
+| `dailyNewSyncsLimit` | Max new syncs per user per day. `0` disables the limit | `3` | `XBSAPI_DAILYNEWSYNCSLIMIT` |
+| `db.type` | `sqlite`, `mysql`, or `postgres` | `sqlite` | `XBSAPI_DB_TYPE` |
+| `db.host` | Database hostname (MySQL/PostgreSQL) | `127.0.0.1` | `XBSAPI_DB_HOST` |
+| `db.name` | Database name (MySQL/PostgreSQL) | `xbrowsersync` | `XBSAPI_DB_NAME` |
+| `db.username` | Database user | (empty) | `XBSAPI_DB_USERNAME` |
+| `db.password` | Database password | (empty) | `XBSAPI_DB_PASSWORD` |
+| `db.port` | Database port | `3306` | `XBSAPI_DB_PORT` |
+| `db.filepath` | SQLite file path | `data/xbrowsersync.sqlite3` | `XBSAPI_DB_FILEPATH` |
+| `location` | ISO 3166-1 alpha-2 location code shown to clients | `DE` | `XBSAPI_LOCATION` |
+| `log.file.enabled` | File logging (on when `log.file.path` / `XBSAPI_LOG_FILE_PATH` is set) | off | `XBSAPI_LOG_FILE_PATH` |
+| `log.file.level` | `trace`, `debug`, `info`, `warn`, `error`, `fatal` | `debug` | `XBSAPI_LOG_FILE_LEVEL` |
+| `log.file.path` | Log file path | `/var/log/xBrowserSync/api.log` | `XBSAPI_LOG_FILE_PATH` |
+| `log.file.rotatedFilesToKeep` | Rotated files to keep | `5` | `XBSAPI_LOG_FILE_KEEPROTATION` |
+| `log.file.rotationPeriod` | Bunyan rotation period (`1d`, `1h`, …) | `1d` | `XBSAPI_LOG_FILE_ROTATIONPERIOD` |
+| `log.stdout.enabled` | Log to stdout | `true` | |
+| `log.stdout.level` | Stdout log level | `info` | `XBSAPI_LOG_STDOUT_LEVEL` |
+| `maxSyncs` | Max stored syncs. `0` disables | `5242` | `XBSAPI_MAXSYNCS` |
+| `maxSyncSize` | Max sync payload in bytes (compressed + encrypted client-side) | `512000` | `XBSAPI_MAXSYNCSIZE` |
+| `server.behindProxy` | Trust `X-Forwarded-For`. Only enable behind a real proxy | `false` | `XBSAPI_SERVER_BEHINDPROXY` |
+| `server.trustedProxies` | Number of trusted reverse proxies when `behindProxy` is set | `0` | `XBSAPI_SERVER_TRUSTED_PROXIES` |
+| `server.host` | Listen address | `0.0.0.0` | |
+| `server.https.enabled` | Serve over HTTPS | `false` | |
+| `server.https.certPath` | TLS certificate path | (empty) | |
+| `server.https.keyPath` | TLS private key path | (empty) | |
+| `server.port` | Listen port | `8080` | |
+| `server.relativePath` | Path prefix; must start and end with `/` | `/` | `XBSAPI_SERVER_RELATIVEPATH` |
+| `status.allowNewSyncs` | Allow creating new syncs (existing IDs still work if `false`) | `true` | `XBSAPI_STATUS_ALLOWNEWSYNCS` |
+| `status.message` | Message shown in the client status panel (markdown, ≤130 chars) | (empty) | `XBSAPI_STATUS_MESSAGE` |
+| `status.online` | If `false`, clients cannot connect | `true` | `XBSAPI_STATUS_ONLINE` |
+| `throttle.maxRequests` | Max requests per `throttle.timeWindow`. `0` disables | `1000` | `XBSAPI_THROTTLE_MAXREQUESTS` |
+| `throttle.timeWindow` | Throttle window in milliseconds | `300000` | `XBSAPI_THROTTLE_TIMEWINDOW` |
 
-### 5. Create log folder
+### 5. Logs
 
-Ensure that the path set in the `log.path` config value exists, and that the account node will be running as can write to that location.
+If file logging is enabled, create the directory for `log.file.path` and make sure the process user can write there.
 
-### 6. Run xBrowserSync service
+### 6. Run
 
-    $ node dist/api.js
+```bash
+node dist/api.js
+```
 
 ## Building
 
-If you've made code changes you can run a fresh build with the command:
-
-    $ npm run build
+```bash
+npm run build
+```
 
 ## Testing
 
-The project includes unit, integration and end to end tests.
+Unit, integration, and e2e tests are included.
 
-To run end to end tests, you will need to create the test database first. Run the following commands in the mongo shell:
-
-  (Replace `[dbname]` with your xBrowserSync database name and `[password]` with the xBrowserSync database user account password)
-
-  ```
-  use [dbname]test
-  db.createUser({ user: "xbrowsersyncdb", pwd: "[password]", roles: ["readWrite"] })
-  ```
-
-You can then run the end to end tests by running the following command:
-
-    $ npm run test
-
-## DB Migrations
-
-Because TypeORM works with database migrations, you need to generate them:
-
+```bash
+npm run test
 ```
+
+e2e tests expect a SQL test database (see `tests.db` / `tests.port` in config), not MongoDB.
+
+## DB migrations
+
+TypeORM migrations live under `src/migrations`. Generate a new one with:
+
+```bash
 npm run typeorm:migration:generate -- ./src/migrations/<migrationname>
 ```
 
-After this, add them to **src/db.ts** within migrations array to add them to compiled result.
+Then add the class to the `migrations` array in `src/db.ts`.
 
-## Other Implementations
+## Other implementations
 
-### Google Cloud
-
-- [sbogomolov/xbrowsersync-gcf](https://github.com/sbogomolov/xbrowsersync-gcf): An implementation of the xBrowserSync API using Google Cloud Functions with Firestore backend.
-
-### Cloudflare Worker
-
-- [txchen/xbrowsersync-cfw](https://github.com/txchen/xbrowsersync-cfw): An implementation of the xBrowserSync API using Cloudflare worker and KV.
+- [sbogomolov/xbrowsersync-gcf](https://github.com/sbogomolov/xbrowsersync-gcf) — Google Cloud Functions + Firestore
+- [txchen/xbrowsersync-cfw](https://github.com/txchen/xbrowsersync-cfw) — Cloudflare Worker + KV
 
 ## VS Code
 
-If you're using [VS Code](https://code.visualstudio.com/), you have the following launch configurations:
+Launch configurations:
 
-  1. Debug API: Will compile and debug the main API service.
-  2. Debug docs: Will launch API home page in chrome and attach to debugger for debugging docs issues. 
-  3. Run unit/integration tests: Will debug tests in `*.spec.ts` files in `src` folder.
-  4. Run e2e tests: Will debug tests in `test/e2e` folder.
+1. **Debug API** — compile and debug the API
+2. **Debug docs** — API home page in Chrome
+3. **Run unit/integration tests** — `*.spec.ts` under `src`
+4. **Run e2e tests** — `test/e2e`
 
-Note: we recommend [VSCodium](https://github.com/VSCodium/vscodium/) for running VSCode without Microsoft's proprietary binaries and telemetry/tracking. 
+[VSCodium](https://github.com/VSCodium/vscodium/) is a telemetry-free VS Code build if you prefer that.
 
-## Issues and feature requests
+## Issues
 
-Please log Docker-related issues in the [api-docker Issues list](https://github.com/xbrowsersync/api-docker/issues), if you have found an issue with the xBrowserSync API itself or wish to request a new feature, do so in the [api Issues list](https://github.com/xbrowsersync/api/issues/).
+Use [rwjack/xbrowsersync-api issues](https://github.com/rwjack/xbrowsersync-api/issues) for this fork (image, rebuilds, and API changes here). Upstream API issues still belong in [xbrowsersync/api](https://github.com/xbrowsersync/api/issues).

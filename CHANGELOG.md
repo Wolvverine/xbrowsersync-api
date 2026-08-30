@@ -1,3 +1,13 @@
+## [1.3.0] - 2026-08-30
+
+- Docker image: Node 24 LTS on Debian Trixie (`node:24-trixie-slim`), `apt-get upgrade` on every build
+- Drop npm/corepack/yarn from the runtime image (scan noise; unused at runtime)
+- Refresh production dependencies and pin patched transitives (`tar`, `minimatch`, `brace-expansion`, `qs`, …)
+- Bump `sqlite3` to 6.x so Node 24 has prebuilds (5.x falls back to a broken node-gyp on Python 3.13)
+- Replace `uuid` with `crypto.randomUUID()`
+- Replace unmaintained `express-routes-versioning` (Node `DEP0044` / `util.isArray` on startup)
+- Publish `ghcr.io/rwjack/xbrowsersync-api` with scheduled rebuilds on the 1st and 15th
+
 ## [1.2.3] - 2024-08-29
 
 - update node.js to to version 22

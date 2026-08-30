@@ -6,9 +6,11 @@ import { InvalidSyncIdException, RequiredDataNotFoundException } from '../except
 import * as Uuid from '../uuid';
 import { BookmarksRouter } from './bookmarks.router';
 
-jest.mock('express-routes-versioning', () => {
-  return () => {
-    return () => {};
+jest.mock('../routes-versioning', () => {
+  return {
+    routesVersioning: () => {
+      return () => {};
+    },
   };
 });
 
