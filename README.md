@@ -22,13 +22,13 @@ Images are published to `ghcr.io/rwjack/xbrowsersync-api`.
 
 | Tag | Meaning |
 | --- | --- |
-| `1.3.0` | Current API version; rebuilt on the 1st and 15th with fresh OS/Node packages |
-| `1.3.0-2026.8.1` | Pin to a specific release or scheduled rebuild (`YYYY.M.D` UTC) |
+| `1.3.1` | Current API version; rebuilt on the 1st and 15th with fresh OS/Node packages |
+| `1.3.1-2027.1.1` | Pin to a specific release or scheduled rebuild (`YYYY.M.D` UTC) |
 | `latest` | Alias of the current version tag after each release/rebuild |
 
 Version naming follows the API itself. Multi-arch: `amd64`, `arm64`.
 
-Dockerfile: [`Dockerfile`](Dockerfile) (currently API `1.3.0`, Node 24 LTS on Debian Trixie).
+Dockerfile: [`Dockerfile`](Dockerfile) (currently API `1.3.1`, Node 24 LTS on Debian Trixie).
 
 ## Quick reference
 
@@ -45,7 +45,7 @@ This repository is the REST API that client applications talk to. API methods ar
 ## How to use this image
 
 ```bash
-docker run --rm -p 8080:8080 ghcr.io/rwjack/xbrowsersync-api:1.3.0
+docker run --rm -p 8080:8080 ghcr.io/rwjack/xbrowsersync-api:1.3.1
 ```
 
 Or [examples/docker-compose.yaml](examples/docker-compose.yaml):
@@ -67,9 +67,9 @@ volumes:
 
 ### Image variants
 
-#### `ghcr.io/rwjack/xbrowsersync-api:1.3.0`
+#### `ghcr.io/rwjack/xbrowsersync-api:1.3.1`
 
-Recommended pin. Same API version across rebuilds; OS and Node packages stay current via the bi-monthly rebuild workflow. Each release and scheduled rebuild also publishes a dated tag like `1.3.0-2026.8.1`.
+Recommended pin. Same API version across rebuilds; OS and Node packages stay current via the bi-monthly rebuild workflow. Each release and scheduled rebuild also publishes a dated tag like `1.3.1-2027.1.1`.
 
 The runtime image is Node 24 LTS on Debian Trixie. npm/corepack/yarn are stripped after the build; they are not needed at runtime.
 

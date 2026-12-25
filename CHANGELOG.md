@@ -1,3 +1,8 @@
+## [1.3.1] - 2026-12-25
+
+- Security updates: `proxy-addr`, `body-parser`, `brace-expansion`, `dompurify`, `cross-spawn`, `qs`, `moment`, `semver`
+- Drop `node-gyp`, `tar` and `undici` from the runtime image (only needed to build `sqlite3`)
+
 ## [1.3.0] - 2026-08-30
 
 - Docker image: Node 24 LTS on Debian Trixie (`node:24-trixie-slim`), `apt-get upgrade` on every build

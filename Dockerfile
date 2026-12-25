@@ -3,7 +3,7 @@ FROM node:24-trixie-slim AS builder
 
 # API version (must match package.json / config.default). Rebuilds keep this
 # pin and publish a dated tag so OS/Node patches land without a version bump.
-ENV VERSION=1.3.0
+ENV VERSION=1.3.1
 
 WORKDIR /usr/src/app
 
@@ -18,14 +18,18 @@ RUN apt-get update && \
 COPY . .
 RUN npm run build
 
-# Production node_modules only (native addons compiled on this image)
+# Production node_modules only (native addons compiled on this image). sqlite3
+# lists its build tools (node-gyp, tar) as dependencies; its addon is in place
+# by now and never loads them, so they stay out of the runtime image.
 RUN npm prune --omit=dev && \
+    rm -rf node_modules/node-gyp node_modules/tar node_modules/undici && \
+    node -e "require('sqlite3')" && \
     npm cache clean --force
 
 # --------- Production ---------
 FROM node:24-trixie-slim AS production
 
-ENV VERSION=1.3.0 \
+ENV VERSION=1.3.1 \
     NODE_ENV=production
 
 WORKDIR /usr/src/app
