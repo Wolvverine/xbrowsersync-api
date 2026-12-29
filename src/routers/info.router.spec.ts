@@ -4,9 +4,11 @@ import { Verb } from '../common/enums';
 import * as Config from '../config';
 import { InfoRouter } from './info.router';
 
-jest.mock('express-routes-versioning', () => {
-  return () => {
-    return () => {};
+jest.mock('../routes-versioning', () => {
+  return {
+    routesVersioning: () => {
+      return () => {};
+    },
   };
 });
 

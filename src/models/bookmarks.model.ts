@@ -1,6 +1,6 @@
+import { randomUUID } from 'crypto';
 import moment from 'moment';
 import { BaseEntity, BeforeInsert, Column, Entity, PrimaryColumn } from 'typeorm';
-import { v4 as uuidv4 } from 'uuid';
 
 export interface IBookmarks {
   id?: string;
@@ -41,7 +41,7 @@ export class Bookmarks extends BaseEntity implements IBookmarks {
 
   @BeforeInsert()
   generateUuid() {
-    this.id = uuidv4().replace(/-/g, '');
+    this.id = randomUUID().replace(/-/g, '');
   }
 
   static construct<T>(this: new () => T, params: Partial<T>): T {

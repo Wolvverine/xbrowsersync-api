@@ -12,9 +12,11 @@ jest.mock('express', () => {
     },
   };
 });
-jest.mock('express-routes-versioning', () => {
-  return () => {
-    return () => {};
+jest.mock('../routes-versioning', () => {
+  return {
+    routesVersioning: () => {
+      return () => {};
+    },
   };
 });
 

@@ -1,0 +1,46 @@
+name: Test job
+
+on:
+  workflow_call:
+    inputs:
+      dockerfile:
+        description: Path to the Dockerfile
+        required: true
+        type: string
+      ref:
+        description: Git reference to test
+        default: ${{ github.ref }}
+        type: string
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          show-progress: false
+
+      - name: Build image
+        run: docker build -f ${{ inputs.dockerfile }} -t xbrowsersync-api-test .
+
+      - name: Start container
+        run: docker run --rm -d -p 8080:8080 --name xbrowsersync-api-test xbrowsersync-api-test
+
+      - name: Wait for /info
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/info >/tmp/info.json; then
+              cat /tmp/info.json
+              grep -q '"version"' /tmp/info.json
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::API did not become ready"
+          docker logs xbrowsersync-api-test || true
+          exit 1
+
+      - name: Stop container
+        if: always()
+        run: docker stop xbrowsersync-api-test || true

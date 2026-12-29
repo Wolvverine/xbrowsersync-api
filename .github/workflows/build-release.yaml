@@ -1,0 +1,57 @@
+# Build images when an API version release is published.
+# Scheduled package rebuilds are handled by build-latest.yaml.
+name: Build release images
+
+on:
+  release:
+    types:
+      - published
+
+concurrency:
+  group: build-release-images
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+  attestations: write
+  id-token: write
+
+jobs:
+  parse_release_tag:
+    runs-on: ubuntu-latest
+    outputs:
+      api-version: ${{ steps.parse.outputs.API_VERSION }}
+      rebuild-date: ${{ steps.parse.outputs.REBUILD_DATE }}
+    steps:
+      - name: Parse release tag
+        id: parse
+        run: |
+          API_VERSION=${GITHUB_REF_NAME/+*/}
+          API_VERSION=${API_VERSION#v}
+          REBUILD_DATE=$(date -u +%Y.%-m.%-d)
+          echo "API_VERSION=$API_VERSION" >> "$GITHUB_OUTPUT"
+          echo "REBUILD_DATE=$REBUILD_DATE" >> "$GITHUB_OUTPUT"
+          echo "Parsed API version $API_VERSION from release $GITHUB_REF_NAME (build $REBUILD_DATE)"
+
+  test:
+    name: Smoke test
+    needs: parse_release_tag
+    uses: ./.github/workflows/test-job.yaml
+    with:
+      dockerfile: Dockerfile
+
+  image:
+    name: API
+    needs:
+      - parse_release_tag
+      - test
+    uses: ./.github/workflows/build-job.yaml
+    with:
+      dockerfile: Dockerfile
+      image-version: ${{ needs.parse_release_tag.outputs.api-version }}
+      tags: |
+        ghcr.io/${{ github.repository_owner }}/xbrowsersync-api:latest
+        ghcr.io/${{ github.repository_owner }}/xbrowsersync-api:${{ needs.parse_release_tag.outputs.api-version }}
+        ghcr.io/${{ github.repository_owner }}/xbrowsersync-api:${{ needs.parse_release_tag.outputs.api-version }}-${{ needs.parse_release_tag.outputs.rebuild-date }}
+    secrets: inherit

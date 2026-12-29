@@ -4,7 +4,7 @@ import path from 'path';
 import * as Config from '../config';
 import { DocsRouter, relativePathToDocs } from './docs.router';
 
-jest.mock('express-routes-versioning');
+jest.mock('../routes-versioning');
 
 describe('DocsRouter', () => {
   afterEach(() => {

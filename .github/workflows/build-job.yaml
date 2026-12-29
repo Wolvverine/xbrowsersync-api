@@ -1,0 +1,114 @@
+name: Build job
+on:
+  workflow_call:
+    inputs:
+      dockerfile:
+        description: Path to the Dockerfile to build
+        required: true
+        type: string
+      tags:
+        description: Tags to apply to the image
+        required: true
+        type: string
+      image-version:
+        description: Value for org.opencontainers.image.version label
+        required: true
+        type: string
+      image-revision:
+        description: Value for org.opencontainers.image.revision label
+        default: ${{ github.sha }}
+        type: string
+      ref:
+        description: Git reference to build
+        default: ${{ github.ref }}
+        type: string
+      assert-version:
+        description: When true, require Dockerfile VERSION to match image-version
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  packages: write
+  attestations: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          show-progress: false
+
+      - name: Assert Dockerfile VERSION matches image-version
+        if: inputs.assert-version
+        env:
+          EXPECTED_VERSION: ${{ inputs.image-version }}
+          DOCKERFILE: ${{ inputs.dockerfile }}
+        run: |
+          DOCKERFILE_VERSION=$(grep -E '^ENV VERSION=' "$DOCKERFILE" | head -n1 | cut -d= -f2 | tr -d '[:space:]\\')
+          if [ -z "$DOCKERFILE_VERSION" ]; then
+            echo "::error file=$DOCKERFILE::Could not find ENV VERSION= in Dockerfile"
+            exit 1
+          fi
+          if [ "$DOCKERFILE_VERSION" != "$EXPECTED_VERSION" ]; then
+            echo "::error file=$DOCKERFILE::Dockerfile VERSION ($DOCKERFILE_VERSION) does not match image-version ($EXPECTED_VERSION)"
+            exit 1
+          fi
+          echo "Dockerfile VERSION matches image-version: $EXPECTED_VERSION"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Refuse to overwrite a dated tag
+        env:
+          TAGS: ${{ inputs.tags }}
+        run: |
+          # <version>-YYYY.M.D names one build for good; <version> and latest move.
+          while read -r tag; do
+            [[ "$tag" =~ -20[0-9]{2}\.[0-9]{1,2}\.[0-9]{1,2}$ ]] || continue
+            if out=$(docker buildx imagetools inspect "$tag" 2>&1); then
+              echo "::error::$tag is already published. Build again tomorrow, or delete that version first."
+              exit 1
+            elif ! grep -qi 'not found' <<<"$out"; then
+              echo "::error::Could not check whether $tag exists: $out"
+              exit 1
+            fi
+          done <<<"$TAGS"
+
+      - name: Record the build date
+        id: build-date
+        run: echo "CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          file: ${{ inputs.dockerfile }}
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ${{ inputs.tags }}
+          labels: |
+            org.opencontainers.image.created=${{ steps.build-date.outputs.CREATED }}
+            org.opencontainers.image.url=https://ghcr.io/${{ github.repository_owner }}/xbrowsersync-api
+            org.opencontainers.image.documentation=https://github.com/${{ github.repository }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ inputs.image-version }}
+            org.opencontainers.image.revision=${{ inputs.image-revision }}
+            org.opencontainers.image.licenses=GPL-3.0-only
+            org.opencontainers.image.title=xBrowserSync API
+            org.opencontainers.image.description=xBrowserSync API with current Node/OS packages
